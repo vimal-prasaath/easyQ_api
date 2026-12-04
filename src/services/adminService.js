@@ -13,6 +13,7 @@ import { httpStatusCode } from "../util/statusCode.js";
 import { authLogger } from "../config/logger.js";
 import { uploadAdminHospitalFile, uploadAdminOwnerFile, deleteFolderFromFirebase, extractFilePathFromUrl, deleteFileFromFirebase } from "../config/fireBaseStorage.js";
 import User from "../model/userProfile.js"; // Added import for User model
+import { getHospitalDayBoundsFromDateString, mapWithIstTimestamps } from "../util/istDateTime.js";
 
 // Date utility function for timezone-independent comparison
 const getDateString = (date) => {
@@ -776,10 +777,16 @@ class AdminService {
                 );
             }
 
-            const targetDateString = getDateString(targetDate);
-
-            const startOfDay = new Date(date + 'T00:00:00.000Z');
-            const endOfDay = new Date(date + 'T23:59:59.999Z');
+            const dayBounds = getHospitalDayBoundsFromDateString(date);
+            if (!dayBounds) {
+                throw new EasyQError(
+                    'ValidationError',
+                    httpStatusCode.BAD_REQUEST,
+                    true,
+                    'Invalid date provided.'
+                );
+            }
+            const { start: startOfDay, end: endOfDay } = dayBounds;
 
             // First, let's check what appointments exist for this hospital
             const allAppointments = await Appointment.find({ hospitalId: hospitalId }).limit(5);
@@ -841,7 +848,7 @@ class AdminService {
             ).length;
 
             // Format patient list
-            const patients = todayAppointments.map(apt => ({
+            const patients = mapWithIstTimestamps(todayAppointments.map(apt => ({
                 patientId: apt.patientId,
                 name: apt.patientName || 'Unknown',
                 email: apt.patientEmail || '',
@@ -853,9 +860,10 @@ class AdminService {
                 checkInStatus: apt.checkInStatus,
                 checkInTime: apt.checkInTime,
                 checkOutTime: apt.checkOutTime,
+                lastScannedDate: apt.lastScannedDate,
                 appointmentDate: apt.appointmentDate,
                 appointmentTime: apt.appointmentTime
-            }));
+            })));
 
             return {
                 summary: {

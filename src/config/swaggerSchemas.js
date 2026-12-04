@@ -1040,9 +1040,39 @@ export const swaggerPaths = {
       }
     }
   },
+  '/api/qrgenerator/scan': {
+    post: {
+      summary: 'Scan an appointment QR as a member of the booked hospital',
+      description: 'Requires a hospital admin, doctor, or nurse access token. The member must belong to the hospital on the appointment, and the appointment must have a booked token. The QR text is an opaque payload, not a public URL.',
+      tags: ['QR Code'],
+      security: [{ BearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['qrPayload'],
+              properties: {
+                qrPayload: { type: 'string', description: 'Opaque EasyQ QR text from the patient appointment QR' }
+              }
+            }
+          }
+        }
+      },
+      responses: {
+        200: { description: 'Patient checked in or checked out' },
+        400: { description: 'Invalid QR or appointment has no booked token' },
+        401: { description: 'Hospital member access token required' },
+        403: { description: 'Scanner is not a member of the booked hospital' },
+        404: { description: 'User or appointment not found' }
+      }
+    }
+  },
   '/api/qrgenerator/getdetails': {
     get: {
-      summary: 'Get QR code details for an appointment',
+      summary: 'Check in or out from appointment ids (hospital member token required)',
+      description: 'Same authorization as POST /api/qrgenerator/scan. Opening this URL in a generic scanner does not check the patient in.',
       tags: ['QR Code'],
       security: [{ BearerAuth: [] }],
       parameters: [

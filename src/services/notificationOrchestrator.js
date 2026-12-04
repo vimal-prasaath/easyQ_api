@@ -7,6 +7,8 @@ import { getEta } from '../notificationOrchestrator/services/etaService.js';
 import { logInfo, logError } from '../config/logger.js';
 import NotificationDispatch from '../model/notificationDispatch.js';
 import { appendNotificationSentToToken } from '../util/fcmTokenNotificationLog.js';
+import { BATCH_BUFFER_MINUTES } from '../constants/batchNotification.js';
+import { appointmentStartUtcFromParts } from '../util/appointmentInstant.js';
 
 export class NotificationOrchestrator {
     
@@ -150,14 +152,18 @@ export class NotificationOrchestrator {
                 departureTime: 'now'
             });
 
-            // Calculate suggested departure time
-            const appointmentDateTime = new Date(appointment.appointmentDate);
-            const [hours, minutes] = appointment.appointmentTime.split(':');
-            appointmentDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-            
+            const appointmentDateTime = appointmentStartUtcFromParts(
+                appointment.appointmentDate,
+                appointment.appointmentTime
+            );
+            if (!appointmentDateTime || Number.isNaN(appointmentDateTime.getTime())) {
+                throw new Error(`Invalid appointment time for ${appointment.appointmentId}`);
+            }
+
             const travelTimeMinutes = Math.ceil(etaResult.durationSeconds / 60);
-            const bufferMinutes = 20;
-            const suggestedDepartureTime = new Date(appointmentDateTime.getTime() - (travelTimeMinutes + bufferMinutes) * 60000);
+            const suggestedDepartureTime = new Date(
+                appointmentDateTime.getTime() - (travelTimeMinutes + BATCH_BUFFER_MINUTES) * 60000
+            );
 
             // Find user FCM tokens
             const userTokens = await UserToken.find({ userId: patientId, isActive: true });
@@ -251,7 +257,7 @@ export class NotificationOrchestrator {
             await appointments.updateOne(
                 { appointmentId: appointment.appointmentId },
                 { 
-                    suggestedArrivalAt: new Date(appointmentDateTime.getTime() - bufferMinutes * 60000),
+                    suggestedArrivalAt: new Date(appointmentDateTime.getTime() - BATCH_BUFFER_MINUTES * 60000),
                     batchStatus: 'sent'
                 }
             );
@@ -334,14 +340,18 @@ export class NotificationOrchestrator {
                 departureTime: 'now'
             });
 
-            // Calculate suggested departure time
-            const appointmentDateTime = new Date(appointment.appointmentDate);
-            const [hours, minutes] = appointment.appointmentTime.split(':');
-            appointmentDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-            
+            const appointmentDateTime = appointmentStartUtcFromParts(
+                appointment.appointmentDate,
+                appointment.appointmentTime
+            );
+            if (!appointmentDateTime || Number.isNaN(appointmentDateTime.getTime())) {
+                throw new Error(`Invalid appointment time for ${appointment.appointmentId}`);
+            }
+
             const travelTimeMinutes = Math.ceil(etaResult.durationSeconds / 60);
-            const bufferMinutes = 20;
-            const suggestedDepartureTime = new Date(appointmentDateTime.getTime() - (travelTimeMinutes + bufferMinutes) * 60000);
+            const suggestedDepartureTime = new Date(
+                appointmentDateTime.getTime() - (travelTimeMinutes + BATCH_BUFFER_MINUTES) * 60000
+            );
 
             // Find user FCM tokens
             const userTokens = await UserToken.find({ userId: appointment.patientId, isActive: true });
@@ -408,7 +418,7 @@ export class NotificationOrchestrator {
             await appointments.updateOne(
                 { appointmentId: appointment.appointmentId },
                 { 
-                    suggestedArrivalAt: new Date(appointmentDateTime.getTime() - bufferMinutes * 60000),
+                    suggestedArrivalAt: new Date(appointmentDateTime.getTime() - BATCH_BUFFER_MINUTES * 60000),
                     batchStatus: 'sent'
                 }
             );

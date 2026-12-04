@@ -195,6 +195,11 @@ const appointmentSchema = new Schema({
         type: Date,
         sparse: true
     },
+    /** When to send "Time to Leave" (slot start − drive ETA − buffer), set at booking */
+    suggestedDepartureAt: {
+        type: Date,
+        sparse: true
+    },
     patientNotes: {
         type: String,
         trim: true,

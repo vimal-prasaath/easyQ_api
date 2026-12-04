@@ -1,10 +1,18 @@
 
 import  {generateQR} from "../util/qrGemnerator.js"
+import { parseAppointmentQr } from "../util/appointmentQr.js"
+import { resolveBookedHospitalMember } from "../util/hospitalScanner.js"
 import Appointment from '../model/appointment.js'
 import User from '../model/userProfile.js'
 import { EasyQError } from '../config/error.js';
 import { httpStatusCode } from '../util/statusCode.js';
 import { qrLogger, logApiRequest, logApiResponse, logDatabaseOperation, logPerformance } from '../config/logger.js';
+import {
+    formatIstTimeDisplay,
+    getIstStartOfToday,
+    isSameIstCalendarDay,
+    withIstTimestamps,
+} from '../util/istDateTime.js';
 
 export async function qrGeneator(req, res ,next) {
    const { userId, appointmentId } = req.body;
@@ -65,8 +73,31 @@ export async function qrGeneator(req, res ,next) {
             ));
         }
 
-        const dataToEncodeObject = { userId: patientData.userId.toString(), appointmentId: appointment.appointmentId.toString() };
-        const qrCodeDataUrl = await generateQR(dataToEncodeObject);
+        if (String(appointment.patientId) !== String(patientData.userId)) {
+            return next(new EasyQError(
+                'ValidationError',
+                httpStatusCode.BAD_REQUEST,
+                true,
+                'This user does not match the booked appointment.'
+            ));
+        }
+        if (appointment.tokenNumber == null || !appointment.tokenDisplay) {
+            return next(new EasyQError(
+                'ValidationError',
+                httpStatusCode.BAD_REQUEST,
+                true,
+                'A booked token is required before a QR code can be generated.'
+            ));
+        }
+
+        const dataToEncodeObject = {
+            userId: patientData.userId.toString(),
+            appointmentId: appointment.appointmentId.toString(),
+            hospitalId: appointment.hospitalId.toString(),
+            tokenNumber: appointment.tokenNumber,
+            tokenDisplay: appointment.tokenDisplay,
+        };
+        const { qrCodeDataUrl, qrPayload } = await generateQR(dataToEncodeObject);
 
         const updatedAppointment = await Appointment.findOneAndUpdate(
             { appointmentId: appointmentId },
@@ -77,7 +108,8 @@ export async function qrGeneator(req, res ,next) {
 
         const responseData = {
             message: 'QR code generated and attached to appointment successfully.',
-            qrCode: qrCodeDataUrl
+            qrCode: qrCodeDataUrl,
+            qrPayload
         };
 
         qrLogger.info('QR code generated successfully', {
@@ -140,23 +172,39 @@ const dateWithoutTimezone = (dateInfo) => {
   return new Date(withoutTimezone).toLocaleDateString();
 };
 
+export async function scanAppointmentQr(req, res, next) {
+    try {
+        const raw = req.body?.qrPayload || req.body?.qrContent;
+        req.qrClaims = parseAppointmentQr(raw);
+        return getQRCode(req, res, next);
+    } catch (error) {
+        return next(error);
+    }
+}
+
 export async function getQRCode(req,res,next){
-    const { userId, appointmentId } = req.query;
+    const userId = req.qrClaims?.userId || req.query.userId;
+    const appointmentId = req.qrClaims?.appointmentId || req.query.appointmentId;
     const startTime = Date.now();
+    let scanner;
 
     // Log API request
     logApiRequest(req, { action: 'qr_scan_checkin_checkout' });
 
     try {
+        scanner = await resolveBookedHospitalMember(req);
+
         qrLogger.info('QR code scan started', {
-            userId: req.user?.userId,
+            userId: scanner.userId,
+            scannerRole: scanner.role,
+            scannerHospitalId: scanner.hospitalId,
             scannedUserId: userId,
             appointmentId
         });
 
         if (!userId || !appointmentId) {
             qrLogger.warn('QR scan failed: Missing required parameters', {
-                userId: req.user?.userId,
+                userId: scanner.userId,
                 providedUserId: userId,
                 providedAppointmentId: appointmentId
             });
@@ -176,7 +224,7 @@ export async function getQRCode(req,res,next){
 
         if (!userData) {
             qrLogger.warn('QR scan failed: User not found', {
-                userId: req.user?.userId,
+                userId: scanner.userId,
                 searchedUserId: userId
             });
             return next(new EasyQError(
@@ -188,7 +236,7 @@ export async function getQRCode(req,res,next){
         }
         if (!appointmentData) {
             qrLogger.warn('QR scan failed: Appointment not found', {
-                userId: req.user?.userId,
+                userId: scanner.userId,
                 searchedAppointmentId: appointmentId
             });
             return next(new EasyQError(
@@ -199,10 +247,61 @@ export async function getQRCode(req,res,next){
             ));
         }
 
+        if (String(appointmentData.patientId) !== String(userData.userId)) {
+            return next(new EasyQError(
+                'ValidationError',
+                httpStatusCode.BAD_REQUEST,
+                true,
+                'This QR does not belong to the booked patient.'
+            ));
+        }
+
+        if (appointmentData.tokenNumber == null || !appointmentData.tokenDisplay) {
+            qrLogger.warn('QR scan failed: Appointment has no booked token', {
+                userId: scanner.userId,
+                appointmentId
+            });
+            return next(new EasyQError(
+                'ValidationError',
+                httpStatusCode.BAD_REQUEST,
+                true,
+                'This appointment does not have a booked token, so it cannot be scanned.'
+            ));
+        }
+
+        const qrClaims = req.qrClaims;
+        if (qrClaims?.signed) {
+            const tokenMatches = Number(qrClaims.tokenNumber) === Number(appointmentData.tokenNumber)
+                && (!qrClaims.tokenDisplay || qrClaims.tokenDisplay === appointmentData.tokenDisplay);
+            if (!tokenMatches) {
+                return next(new EasyQError(
+                    'ValidationError',
+                    httpStatusCode.BAD_REQUEST,
+                    true,
+                    'This QR does not match the patient’s booked token.'
+                ));
+            }
+        }
+
+        if (String(scanner.hospitalId) !== String(appointmentData.hospitalId)) {
+            qrLogger.warn('QR scan failed: Scanner is not a member of the booked hospital', {
+                userId: scanner.userId,
+                scannerHospitalId: scanner.hospitalId,
+                appointmentHospitalId: appointmentData.hospitalId,
+                appointmentId
+            });
+            return next(new EasyQError(
+                'AuthorizationError',
+                httpStatusCode.FORBIDDEN,
+                true,
+                'Only members of the hospital where this appointment is booked can scan this QR.'
+            ));
+        }
+
         // Validate appointment has valid hospital entry
         if (!appointmentData.hospitalId || !appointmentData.hospitalName) {
             qrLogger.warn('QR scan failed: Appointment has no valid hospital', {
-                userId: req.user?.userId,
+                userId: scanner.userId,
                 appointmentId: appointmentId,
                 hospitalId: appointmentData.hospitalId,
                 hospitalName: appointmentData.hospitalName
@@ -217,17 +316,16 @@ export async function getQRCode(req,res,next){
 
         // Check-in/Check-out logic
         const currentTime = new Date();
-        const currentDate = new Date();
-        currentDate.setHours(0, 0, 0, 0); // Set to start of day for date comparison
+        const istTodayStart = getIstStartOfToday();
 
         // Validate appointment date matches current date
         const appointmentDate = new Date(appointmentData.appointmentDate);
         const appointmentDateOnly = new Date(appointmentDate);
         appointmentDateOnly.setHours(0, 0, 0, 0);
-        console.log(dateWithoutTimezone(appointmentDateOnly),'====',dateWithoutTimezone(currentDate));
+        console.log(dateWithoutTimezone(appointmentDateOnly),'====',dateWithoutTimezone(istTodayStart));
         // if (dateWithoutTimezone(appointmentDateOnly) !== dateWithoutTimezone(currentDate)) {
         //     qrLogger.warn('QR scan failed: Appointment date mismatch', {
-        //         userId: req.user?.userId,
+        //         userId: scanner.userId,
         //         appointmentId: appointmentId,
         //         appointmentDate: appointmentDateOnly,
         //         currentDate: currentDate,
@@ -248,14 +346,14 @@ export async function getQRCode(req,res,next){
         // Check if appointment is already completed for today
         if (appointmentData.checkInStatus === 'Checked-out' && 
             appointmentData.lastScannedDate && 
-            appointmentData.lastScannedDate.getTime() === currentDate.getTime()) {
+            isSameIstCalendarDay(appointmentData.lastScannedDate, istTodayStart)) {
             
             // Appointment already completed for today
             isCompleted = true;
-            responseMessage = `Appointment already completed for today. Patient ${userData.name} was checked out at ${appointmentData.checkOutTime?.toLocaleTimeString()}`;
+            responseMessage = `Appointment already completed for today. Patient ${userData.name} was checked out at ${formatIstTimeDisplay(appointmentData.checkOutTime)}`;
             
             qrLogger.info('QR scan attempted on completed appointment', {
-                userId: req.user?.userId,
+                userId: scanner.userId,
                 patientId: userData.userId,
                 appointmentId: appointmentId,
                 checkOutTime: appointmentData.checkOutTime,
@@ -268,22 +366,32 @@ export async function getQRCode(req,res,next){
                 {
                     checkInTime: currentTime,
                     isCheckedIn: true,
-                    lastScannedDate: currentDate,
+                    lastScannedDate: istTodayStart,
                     checkInStatus: 'Checked-in',
-                    scannedBy: req.user?.userId || 'system'
+                    scannedBy: scanner.userId
                 },
                 { new: true, runValidators: true }
             );
             logDatabaseOperation('findOneAndUpdate', 'Appointment', { appointmentId }, updatedAppointment ? [updatedAppointment] : []);
 
-            responseMessage = `Patient ${userData.name} checked in successfully at ${currentTime.toLocaleTimeString()}`;
+            responseMessage = `Patient ${userData.name} checked in successfully at ${formatIstTimeDisplay(currentTime)}`;
             
             qrLogger.info('Patient checked in successfully', {
-                userId: req.user?.userId,
+                userId: scanner.userId,
                 patientId: userData.userId,
                 appointmentId: appointmentId,
                 checkInTime: currentTime
             });
+
+            try {
+                const { BatchOrchestrator } = await import('../services/batchOrchestrator.js');
+                await BatchOrchestrator.onCheckIn(appointmentId);
+            } catch (batchError) {
+                qrLogger.warn('Batch check-in orchestration failed after QR scan', {
+                    appointmentId,
+                    error: batchError.message,
+                });
+            }
         } else {
             // Check-out the patient
             updatedAppointment = await Appointment.findOneAndUpdate(
@@ -291,32 +399,25 @@ export async function getQRCode(req,res,next){
                 {
                     checkOutTime: currentTime,
                     isCheckedIn: false,
-                    lastScannedDate: currentDate,
+                    lastScannedDate: istTodayStart,
                     checkInStatus: 'Checked-out',
-                    scannedBy: req.user?.userId || 'system'
+                    scannedBy: scanner.userId
                 },
                 { new: true, runValidators: true }
             );
             logDatabaseOperation('findOneAndUpdate', 'Appointment', { appointmentId }, updatedAppointment ? [updatedAppointment] : []);
 
-            responseMessage = `Patient ${userData.name} checked out successfully at ${currentTime.toLocaleTimeString()}`;
+            responseMessage = `Patient ${userData.name} checked out successfully at ${formatIstTimeDisplay(currentTime)}`;
             
             qrLogger.info('Patient checked out successfully', {
-                userId: req.user?.userId,
+                userId: scanner.userId,
                 patientId: userData.userId,
                 appointmentId: appointmentId,
                 checkOutTime: currentTime
             });
         }
 
-        const responseData = {
-            message: responseMessage,
-            user: {
-                userId: userData.userId,
-                name: userData.name,
-                email: userData.email
-            },
-            appointmentDetails: {
+        const rawAppointment = {
                 appointmentId: isCompleted ? appointmentData.appointmentId : updatedAppointment.appointmentId,
                 appointmentDate: isCompleted ? appointmentData.appointmentDate : updatedAppointment.appointmentDate,
                 appointmentTime: isCompleted ? appointmentData.appointmentTime : updatedAppointment.appointmentTime,
@@ -331,10 +432,19 @@ export async function getQRCode(req,res,next){
                 isCheckedIn: isCompleted ? appointmentData.isCheckedIn : updatedAppointment.isCheckedIn,
                 checkInStatus: isCompleted ? appointmentData.checkInStatus : updatedAppointment.checkInStatus,
                 lastScannedDate: isCompleted ? appointmentData.lastScannedDate : updatedAppointment.lastScannedDate
+            };
+
+        const responseData = {
+            message: responseMessage,
+            user: {
+                userId: userData.userId,
+                name: userData.name,
+                email: userData.email
             },
+            appointmentDetails: withIstTimestamps(rawAppointment),
             scanInfo: {
                 scannedAt: currentTime,
-                scannedBy: req.user?.userId || 'system',
+                scannedBy: scanner.userId,
                 action: isCompleted ? 'Already Completed' : (updatedAppointment.isCheckedIn ? 'Check-in' : 'Check-out')
             }
         };
@@ -342,7 +452,7 @@ export async function getQRCode(req,res,next){
         // Log performance
         logPerformance('QR Code Scan', Date.now() - startTime, {
             appointmentId,
-            userId: req.user?.userId,
+            userId: scanner.userId,
             action: isCompleted ? 'already-completed' : (updatedAppointment.isCheckedIn ? 'check-in' : 'check-out')
         });
 
@@ -359,7 +469,7 @@ export async function getQRCode(req,res,next){
         qrLogger.error('QR code scan error', {
             error: error.message,
             stack: error.stack,
-            userId: req.user?.userId,
+            userId: scanner?.userId,
             scannedUserId: userId,
             appointmentId
         });

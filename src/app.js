@@ -6,6 +6,7 @@ import session from "express-session";
 import passport from "./config/passport.js";
 import authenticate from "./middleware/auth.js";
 import httpLogger from "./middleware/httpLogger.js";
+import { batchEtaCatchUpMiddleware } from "./middleware/batchEtaCatchUp.js";
 import { sanitizeInput, normalizeInput } from "./middleware/inputSanitizer.js";
 import { generalRateLimit, authRateLimit } from "./middleware/rateLimiter.js";
 import ValidationErrorHandler from "./util/validationErrorHandler.js";
@@ -83,6 +84,9 @@ app.use(
 );
 // 3. HTTP request logging (early in stack)
 app.use(httpLogger);
+
+// 3.1 Serverless ETA catch-up — node-cron may miss ticks when instance is cold
+app.use(batchEtaCatchUpMiddleware);
 
 // 4. General rate limiting
 app.use(generalRateLimit);

@@ -75,7 +75,7 @@ import {
 } from '../controller/patientNotes.js';
 
 
-import { qrGeneator, getQRCode } from '../controller/qrgeneratorControllr.js'; 
+import { qrGeneator, getQRCode, scanAppointmentQr } from '../controller/qrgeneratorControllr.js'; 
 
 import { postfavourite, getfavourite , getfavouriteById } from '../controller/favourite.js'; 
 
@@ -221,6 +221,7 @@ const protectedRoutesConfig = [
 
       // --- QR GENERATOR ROUTES ---
     { path: '/qrgenerator', method: 'post', resourceType: 'qr_code', action: 'generate', handlers: [qrGeneator] },
+    { path: '/qrgenerator/scan', method: 'post', resourceType: 'qr_code', action: 'read', handlers: [scanAppointmentQr] },
     { path: '/qrgenerator/getdetails', method: 'get', resourceType: 'qr_code', action: 'read', handlers: [getQRCode] },
 
      // --- FAVOURITE ROUTES ---

@@ -124,7 +124,7 @@ const doctorPolicies = {
     },
     'qr_code':{
         'generate':false,
-        'read':false
+        'read':true
     }
     ,'favourite':{
         'add':false,

@@ -10,6 +10,7 @@ import { EasyQError } from '../config/error.js';
 import { httpStatusCode } from '../util/statusCode.js';
 import { logInfo, logError } from '../config/logger.js';
 import { generateToken } from '../util/tokenGenerator.js';
+import { mapWithIstTimestamps } from '../util/istDateTime.js';
 
 export class SuperAdminService {
 
@@ -786,7 +787,7 @@ export class SuperAdminService {
                 level: hospitalId ? 'hospital' : 'overall',
                 hospitalId: hospitalId || null,
                 hospitalName,
-                appointments,
+                appointments: mapWithIstTimestamps(appointments),
                 totalCount: appointments.length,
                 filters: { startDate, endDate }
             };
@@ -859,7 +860,7 @@ export class SuperAdminService {
                 level: hospitalId ? 'hospital' : 'overall',
                 hospitalId: hospitalId || null,
                 hospitalName,
-                appointments,
+                appointments: mapWithIstTimestamps(appointments),
                 totalCount: appointments.length,
                 filters: { startDate, endDate }
             };
@@ -927,7 +928,7 @@ export class SuperAdminService {
                 level: hospitalId ? 'hospital' : 'overall',
                 hospitalId: hospitalId || null,
                 hospitalName,
-                appointments,
+                appointments: mapWithIstTimestamps(appointments),
                 totalCount: appointments.length,
                 filters: { startDate, endDate }
             };
@@ -1017,7 +1018,7 @@ export class SuperAdminService {
                 level: hospitalId ? 'hospital' : 'overall',
                 hospitalId: hospitalId || null,
                 hospitalName,
-                appointments: filteredAppointments,
+                appointments: mapWithIstTimestamps(filteredAppointments),
                 totalCount: filteredAppointments.length,
                 filters: { startDate, endDate }
             };

@@ -5,6 +5,27 @@
  * appointmentDate is typically midnight UTC for the calendar day of the visit;
  * we take the UTC calendar Y-M-D and combine with local wall time + offset.
  */
+export function parseOffsetMinutes(utcOffset = process.env.APPOINTMENT_UTC_OFFSET || '+05:30') {
+    const m = String(utcOffset).match(/^([+-])(\d{2}):(\d{2})$/);
+    if (!m) return 330;
+    const sign = m[1] === '+' ? 1 : -1;
+    return sign * (parseInt(m[2], 10) * 60 + parseInt(m[3], 10));
+}
+
+/** Start/end UTC instants for the current calendar day in hospital local time. */
+export function getHospitalCalendarDayBounds(
+    now = new Date(),
+    utcOffset = process.env.APPOINTMENT_UTC_OFFSET || '+05:30'
+) {
+    const offsetMin = parseOffsetMinutes(utcOffset);
+    const hospitalNow = new Date(now.getTime() + offsetMin * 60000);
+    const y = hospitalNow.getUTCFullYear();
+    const mo = hospitalNow.getUTCMonth();
+    const d = hospitalNow.getUTCDate();
+    const startMs = Date.UTC(y, mo, d, 0, 0, 0) - offsetMin * 60000;
+    return { start: new Date(startMs), end: new Date(startMs + 86400000) };
+}
+
 export function appointmentStartUtcFromParts(
     appointmentDate,
     appointmentTimeStr,

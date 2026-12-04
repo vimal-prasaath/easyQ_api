@@ -190,3 +190,24 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ---
 
 **Ready to build the future of healthcare management! 🏥🚀**
+
+### Database reset (test/local only)
+
+Preview transactional wipe (keeps users, hospitals, staff):
+
+```bash
+node scripts/reset-database.js --dry-run
+```
+
+Run it:
+
+```bash
+node scripts/reset-database.js --confirm RESET
+```
+
+Wipe everything, including accounts and ID counters:
+
+```bash
+node scripts/reset-database.js --all --dry-run
+node scripts/reset-database.js --all --confirm RESET
+```

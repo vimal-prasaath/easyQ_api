@@ -9,6 +9,7 @@ import { httpStatusCode } from '../util/statusCode.js';
 import { logInfo, logError, logWarn } from '../config/logger.js';
 import { constructPipeLine , getAppointmentByIdPipe, getAppointmentByAppointmentIdPipe } from '../controller/util.js';
 import { TokenAssignmentService } from './tokenAssignmentService.js';
+import { computeDeparturePlan } from '../util/departurePlan.js';
 
 export class AppointmentService {
 
@@ -90,6 +91,32 @@ export class AppointmentService {
                 tokenInfo.tokenNumber
             );
 
+            // Pre-compute leave time at booking (stable target for ETA cron)
+            let suggestedDepartureAt;
+            let suggestedArrivalAt;
+            if (patientAddress?.origin && appointmentData.hospitalId) {
+                try {
+                    const hospital = await Hospital.findOne({ hospitalId: appointmentData.hospitalId })
+                        .select('location name hospitalId')
+                        .lean();
+                    if (hospital?.location?.coordinates) {
+                        const plan = await computeDeparturePlan({
+                            appointmentDate,
+                            appointmentTime: appointmentData.appointmentTime,
+                            patientAddress,
+                            hospital,
+                        });
+                        suggestedDepartureAt = plan.suggestedDepartureAt;
+                        suggestedArrivalAt = plan.suggestedArrivalAt;
+                    }
+                } catch (departureErr) {
+                    logWarn('Could not pre-compute departure time at booking', {
+                        patientId: appointmentData.patientId,
+                        error: departureErr.message,
+                    });
+                }
+            }
+
             // Add token information, patient address, and batch info to appointment data
             const appointmentWithToken = {
                 ...appointmentData,
@@ -98,7 +125,9 @@ export class AppointmentService {
                 tokenDisplay: tokenInfo.tokenDisplay,
                 batchNumber,
                 batchStatus: 'pending',
-                patientAddress
+                patientAddress,
+                ...(suggestedDepartureAt ? { suggestedDepartureAt } : {}),
+                ...(suggestedArrivalAt ? { suggestedArrivalAt } : {}),
             };
 
             // Create appointment with schema validation

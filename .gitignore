@@ -5,3 +5,6 @@ node_modules/
 logs/
 *.log
 collection
+
+# Credentials — keep a local copy, never commit it
+src/cert/serviceAccount.json

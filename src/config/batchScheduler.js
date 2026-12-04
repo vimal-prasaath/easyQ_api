@@ -3,8 +3,8 @@ import { BatchOrchestrator } from '../services/batchOrchestrator.js';
 import { logInfo, logError } from './logger.js';
 
 // ETA-based batch notification scheduler
-// Runs every 2 minutes to check for appointments that need departure notifications
-cron.schedule('*/2 * * * *', async () => {
+// Runs every minute — tighter window so "Time to Leave" is not delayed on cold instances
+cron.schedule('* * * * *', async () => {
     try {
         logInfo('Starting ETA-based batch processing');
         const result = await BatchOrchestrator.processETABasedNotifications();
@@ -41,6 +41,6 @@ cron.schedule('*/5 * * * *', async () => {
 });
 
 logInfo('Batch orchestration schedulers started', {
-    etaProcessingInterval: 'Every 2 minutes',
+    etaProcessingInterval: 'Every 1 minute',
     noShowDetectionInterval: 'Every 5 minutes'
 });

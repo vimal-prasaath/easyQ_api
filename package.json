@@ -9,7 +9,11 @@
     "deploy": "firebase deploy --only functions:api2",
     "deploy:qa": "firebase deploy --only functions:api3",
     "dev": "nodemon",
-    "dev:server": "nodemon"
+    "dev:server": "nodemon",
+    "db:reset": "node scripts/reset-database.js --dry-run",
+    "db:reset:run": "node scripts/reset-database.js --confirm RESET",
+    "db:reset:all": "node scripts/reset-database.js --all --dry-run",
+    "db:reset:all:run": "node scripts/reset-database.js --all --confirm RESET"
   },
   "keywords": [],
   "author": "",

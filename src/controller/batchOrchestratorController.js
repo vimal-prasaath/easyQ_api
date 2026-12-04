@@ -4,6 +4,100 @@ import { httpStatusCode } from '../util/statusCode.js';
 import { logInfo, logError } from '../config/logger.js';
 
 /**
+ * List pending "Time to Leave" notifications (no send)
+ * GET /api/orchestrator/notifications/time-to-leave/pending
+ */
+export const listPendingTimeToLeave = async (req, res, next) => {
+    try {
+        const result = await BatchOrchestrator.listPendingTimeToLeave();
+
+        logInfo('Pending time-to-leave list requested', {
+            pendingCount: result.pendingCount,
+            dueCount: result.dueCount,
+        });
+
+        return res.status(httpStatusCode.OK).json({
+            status: 'success',
+            message: `${result.dueCount} of ${result.pendingCount} pending appointment(s) are due for Time to Leave.`,
+            data: result,
+        });
+    } catch (error) {
+        logError(error, {
+            endpoint: '/api/orchestrator/notifications/time-to-leave/pending',
+        });
+
+        if (error instanceof EasyQError) {
+            return next(error);
+        }
+
+        next(
+            new EasyQError(
+                'InternalServerError',
+                httpStatusCode.INTERNAL_SERVER_ERROR,
+                true,
+                'Failed to list pending Time to Leave notifications'
+            )
+        );
+    }
+};
+
+/**
+ * Manually send "Time to Leave" for pending appointments
+ * POST /api/orchestrator/notifications/time-to-leave
+ * Body: { appointmentId?, force? }
+ */
+export const triggerPendingTimeToLeave = async (req, res, next) => {
+    try {
+        const { appointmentId, force } = req.body || {};
+        const result = await BatchOrchestrator.triggerPendingTimeToLeave({
+            appointmentId: appointmentId || null,
+            force: Boolean(force),
+        });
+
+        logInfo('Manual time-to-leave trigger', {
+            appointmentId: appointmentId || 'all-pending',
+            force: Boolean(force),
+            notificationsTriggered: result.notificationsTriggered,
+        });
+
+        return res.status(httpStatusCode.OK).json({
+            status: 'success',
+            message: `Time to Leave completed. ${result.notificationsTriggered} notification(s) sent.`,
+            data: result,
+        });
+    } catch (error) {
+        logError(error, {
+            endpoint: '/api/orchestrator/notifications/time-to-leave',
+            appointmentId: req.body?.appointmentId,
+        });
+
+        if (error instanceof EasyQError) {
+            return next(error);
+        }
+
+        if (error.message?.includes('No pending scheduled appointment')) {
+            return next(
+                new EasyQError(
+                    'NotFoundError',
+                    httpStatusCode.NOT_FOUND,
+                    true,
+                    error.message
+                )
+            );
+        }
+
+        next(
+            new EasyQError(
+                'InternalServerError',
+                httpStatusCode.INTERNAL_SERVER_ERROR,
+                true,
+                'Failed to trigger Time to Leave notifications'
+            )
+        );
+    }
+};
+
+/**
  * Manually trigger ETA-based batch processing
  * POST /api/orchestrator/batch/process-eta
  */
@@ -130,7 +224,7 @@ export const handleCheckIn = async (req, res, next) => {
  */
 export const advanceToNextBatch = async (req, res, next) => {
     try {
-        const { doctorId, appointmentDate, appointmentTime } = req.body;
+        const { doctorId, appointmentDate, appointmentTime, completedBatchNumber } = req.body;
 
         if (!doctorId || !appointmentDate || !appointmentTime) {
             throw new EasyQError(
@@ -141,7 +235,29 @@ export const advanceToNextBatch = async (req, res, next) => {
             );
         }
 
-        const result = await BatchOrchestrator.advanceToNextBatch(doctorId, new Date(appointmentDate), appointmentTime);
+        let batchToComplete = completedBatchNumber;
+        if (batchToComplete == null) {
+            const active = await BatchOrchestrator.getActiveBatchNumber(
+                doctorId,
+                new Date(appointmentDate),
+                appointmentTime
+            );
+            if (active == null) {
+                return res.status(httpStatusCode.OK).json({
+                    status: 'success',
+                    message: 'No active batch found to advance from.',
+                    data: null,
+                });
+            }
+            batchToComplete = active;
+        }
+
+        const result = await BatchOrchestrator.advanceToNextBatch(
+            doctorId,
+            new Date(appointmentDate),
+            appointmentTime,
+            batchToComplete
+        );
 
         logInfo('Manual batch advancement triggered', {
             doctorId,
