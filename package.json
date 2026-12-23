@@ -4,7 +4,8 @@
   "main": "src/index.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test tests/admin-hospital-assignment.test.js tests/announcement.test.js tests/notification.test.js",
+    "notifications:backfill-ids": "node scripts/backfill-notification-ids.js",
     "start": "node src/index.js",
     "deploy": "firebase deploy --only functions:api2",
     "deploy:qa": "firebase deploy --only functions:api3",

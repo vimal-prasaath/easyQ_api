@@ -211,3 +211,11 @@ Wipe everything, including accounts and ID counters:
 node scripts/reset-database.js --all --dry-run
 node scripts/reset-database.js --all --confirm RESET
 ```
+## Local environment and Firebase credentials
+
+1. Copy `.env.example` to `.env` and fill in the required values from your secure environment or deployment secret store.
+2. Place the Firebase service-account JSON file in a private local location that is not committed to Git or included in shared ZIP archives.
+3. Set `SERVICE_ACCOUNT_PATH` to that file path and configure the matching Firebase project and storage bucket values.
+4. Keep `.env`, service-account JSON files, private keys, and production connection strings out of source control and shared archives.
+
+The backend ZIP intentionally does not include environment files or Firebase private credentials. The `src/config/firebase.js` compatibility module reuses the single Firebase Admin initialization path in `src/config/firebaseAdmin.js`.

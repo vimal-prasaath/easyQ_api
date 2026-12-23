@@ -118,6 +118,94 @@ export class DoctorDelayService {
     }
 
     /**
+     * Update one specific delay record for a doctor.
+     * PUT /api/doctor/delay/:doctorId/:delayId
+     * The delayId is the MongoDB subdocument _id returned by the GET endpoint.
+     */
+    static async updateDelay(doctorId, delayId, delayData) {
+        try {
+            const { date, startTime, durationMinutes, reason } = delayData || {};
+
+            if (!doctorId || !delayId || !date || !startTime || durationMinutes === undefined || !reason) {
+                throw new EasyQError(
+                    'ValidationError',
+                    httpStatusCode.BAD_REQUEST,
+                    true,
+                    'Required fields: doctorId, delayId, date, startTime, durationMinutes, reason'
+                );
+            }
+
+            const delayDate = new Date(date);
+            if (Number.isNaN(delayDate.getTime()) || !/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || delayDate.toISOString().slice(0, 10) !== String(date)) {
+                throw new EasyQError('ValidationError', httpStatusCode.BAD_REQUEST, true, 'date must be a valid YYYY-MM-DD value');
+            }
+            if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+                throw new EasyQError('ValidationError', httpStatusCode.BAD_REQUEST, true, 'startTime must be in HH:MM format');
+            }
+            if (!Number.isInteger(Number(durationMinutes)) || Number(durationMinutes) < 1 || Number(durationMinutes) > 480) {
+                throw new EasyQError('ValidationError', httpStatusCode.BAD_REQUEST, true, 'durationMinutes must be an integer between 1 and 480');
+            }
+            if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 500) {
+                throw new EasyQError('ValidationError', httpStatusCode.BAD_REQUEST, true, 'reason must contain 1 to 500 characters');
+            }
+
+            const doctor = await Doctor.findOne({ doctorId });
+            if (!doctor) {
+                throw new EasyQError('NotFoundError', httpStatusCode.NOT_FOUND, true, `Doctor ${doctorId} not found`);
+            }
+
+            const delay = doctor.delays.find(item => item._id && item._id.toString() === String(delayId));
+            if (!delay || !delay.isActive) {
+                throw new EasyQError('NotFoundError', httpStatusCode.NOT_FOUND, true, 'Active delay record not found');
+            }
+
+            const duplicate = doctor.delays.find(item =>
+                item.isActive && item._id?.toString() !== String(delayId) &&
+                item.date.getTime() === delayDate.getTime() && item.startTime === startTime
+            );
+            if (duplicate) {
+                throw new EasyQError('ConflictError', httpStatusCode.CONFLICT, true, 'An active delay already exists for this date and start time');
+            }
+
+            delay.date = delayDate;
+            delay.startTime = startTime;
+            delay.durationMinutes = Number(durationMinutes);
+            delay.reason = reason.trim();
+            if (delay.schema?.path('updatedAt')) delay.updatedAt = new Date();
+
+            await doctor.save();
+
+            const affectedAppointments = await this.calculateAffectedAppointments(doctorId, delayDate, startTime);
+            logInfo('Doctor delay updated', {
+                doctorId,
+                delayId: String(delayId),
+                date: delayDate.toISOString().slice(0, 10),
+                startTime,
+                durationMinutes: Number(durationMinutes),
+                affectedAppointments: affectedAppointments.length
+            });
+
+            return {
+                delay: {
+                    delayId: delay._id.toString(),
+                    date: delay.date,
+                    startTime: delay.startTime,
+                    durationMinutes: delay.durationMinutes,
+                    reason: delay.reason,
+                    isActive: delay.isActive,
+                    createdAt: delay.createdAt,
+                    createdBy: delay.createdBy
+                },
+                affectedAppointments: affectedAppointments.length,
+                message: `Delay updated successfully. ${affectedAppointments.length} appointments may be affected.`
+            };
+        } catch (error) {
+            logError(error, { doctorId, delayId, delayData });
+            throw error;
+        }
+    }
+
+    /**
      * Get active delays for a doctor
      * @param {string} doctorId - Doctor ID
      * @param {Date} date - Optional specific date
@@ -142,7 +230,16 @@ export class DoctorDelayService {
                 delays = delays.filter(d => d.date.getTime() === targetDate.getTime());
             }
 
-            return delays;
+            return delays.map(delay => ({
+                delayId: delay._id.toString(),
+                date: delay.date,
+                startTime: delay.startTime,
+                durationMinutes: delay.durationMinutes,
+                reason: delay.reason,
+                isActive: delay.isActive,
+                createdAt: delay.createdAt,
+                createdBy: delay.createdBy
+            }));
 
         } catch (error) {
             logError(error, { doctorId, date });
@@ -425,6 +522,8 @@ export class DoctorDelayService {
                         name: doctor.name,
                         email: doctor.email,
                         delays: activeDelays.map(delay => ({
+                            delayId: delay._id.toString(),
+                            date: delay.date,
                             startTime: delay.startTime,
                             durationMinutes: delay.durationMinutes,
                             reason: delay.reason,

@@ -56,6 +56,44 @@ export const setDelay = async (req, res, next) => {
 };
 
 /**
+ * Update one delay record for a doctor.
+ * PUT /api/doctor/delay/:doctorId/:delayId
+ */
+export const updateDelay = async (req, res, next) => {
+    try {
+        const { doctorId, delayId } = req.params;
+        const { date, startTime, durationMinutes, reason } = req.body || {};
+
+        const result = await DoctorDelayService.updateDelay(doctorId, delayId, {
+            date,
+            startTime,
+            durationMinutes,
+            reason
+        });
+
+        return res.status(httpStatusCode.OK).json({
+            status: 'success',
+            message: 'Delay updated successfully',
+            data: result
+        });
+    } catch (error) {
+        logError(error, {
+            endpoint: '/api/doctor/delay/:doctorId/:delayId',
+            doctorId: req.params?.doctorId,
+            delayId: req.params?.delayId
+        });
+
+        if (error instanceof EasyQError) return next(error);
+        return next(new EasyQError(
+            'InternalServerError',
+            httpStatusCode.INTERNAL_SERVER_ERROR,
+            true,
+            'Failed to update delay'
+        ));
+    }
+};
+
+/**
  * Get active delays for a doctor
  * GET /api/doctor/delay/{doctorId}
  */

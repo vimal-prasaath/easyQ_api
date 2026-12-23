@@ -120,6 +120,7 @@ export class AppointmentService {
             // Add token information, patient address, and batch info to appointment data
             const appointmentWithToken = {
                 ...appointmentData,
+                notificationEventPending: true,
                 slotNumber: tokenInfo.slotNumber,
                 tokenNumber: tokenInfo.tokenNumber,
                 tokenDisplay: tokenInfo.tokenDisplay,
@@ -132,6 +133,18 @@ export class AppointmentService {
 
             // Create appointment with schema validation
             const newAppointment = await Appointment.create(appointmentWithToken);
+
+            // Durable in-app notification event. The appointment is already committed;
+            // notification delivery is asynchronous and must never fail the booking API.
+            try {
+                const { enqueueAppointmentBookedEvent } = await import('./notificationEventService.js');
+                await enqueueAppointmentBookedEvent(newAppointment.toObject());
+            } catch (notificationQueueError) {
+                logWarn('Appointment notification event enqueue failed; scheduled retry will recover it', {
+                    appointmentId: newAppointment.appointmentId,
+                    error: notificationQueueError.message,
+                });
+            }
 
             // Get user for Google Calendar integration
             const user = await User.findOne({ userId: appointmentData.patientId });

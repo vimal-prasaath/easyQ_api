@@ -17,6 +17,7 @@ Welcome to the EasyQ API documentation hub. This directory contains comprehensiv
 - **[Complete Curl Commands](./COMPLETE_CURL_COMMANDS.md)** - All API endpoints with curl examples
 - **[Admin Authentication API](./ADMIN_AUTH_API.md)** - Admin login, refresh token, and logout guide for frontend
 - **[Admin Requirements & Status](./ADMIN_REQUIREMENTS_AND_STATUS.md)** - Admin portal requirements and API status
+- **[Admin Notification Center API](./NOTIFICATION_CENTER_API.md)** - In-app notification endpoints, event flow, authentication, and integration notes
 - **[New API Documentation](./new-api.md)** - Latest API additions and updates
 
 ### **📖 Reference & Guides**
@@ -64,7 +65,7 @@ Welcome to the EasyQ API documentation hub. This directory contains comprehensiv
 - **Document Management**: 40% (2/5 APIs)
 
 ### **❌ Pending**
-- **Notifications**: 0% (0/2 APIs)
+- **Notifications**: see [Admin Notification Center API](./NOTIFICATION_CENTER_API.md) for the newly added in-app notification module.
 - **Activity Logs**: 0% (0/2 APIs)
 
 ---

@@ -28,6 +28,8 @@ import userAddressRoutes from "./routes/userAddress/index.js";
 import userDocumentsRoutes from "./routes/userDocuments/index.js";
 import followUpAppointmentRoutes from "./routes/followUpAppointment/index.js";
 import superAdminRoutes from "./routes/superAdmin/index.js"; // Super Admin routes
+import announcementRoutes from "./routes/announcement/index.js";
+import notificationRoutes from "./routes/notification/index.js";
 import appointmentDocumentsRoutes from "./routes/appointmentDocuments/index.js"; // Open API for appointment documents
 import hospitalAutocompleteRoutes from "./routes/hospitalAutocomplete/index.js"; // Open API for hospital autocomplete
 
@@ -130,8 +132,6 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 
-
-
 // 10. Public routes with specific rate limiting
 
 app.use("/api/signup", authRateLimit, sign);
@@ -177,6 +177,8 @@ app.use("/api/appointment", appointmentDocumentsRoutes); // Open API for user-si
 app.use("/api/hospital", hospitalAutocompleteRoutes); // Open API for hospital autocomplete and suggestions
 
 // 13. API routes (authentication will be applied per route basis)
+app.use("/api/announcements", announcementRoutes);
+app.use("/api/notifications", notificationRoutes);
 app.use("/api", apiRoutes);
 
 // 14. Health check endpoint (public)

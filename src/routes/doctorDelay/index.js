@@ -1,5 +1,5 @@
 import express from 'express';
-import { setDelay, getDelays, clearDelays, resetAvailability, getAdjustedTime, getDoctorsWithDelaysByHospital, cleanupExpiredDelays } from '../../controller/doctorDelayController.js';
+import { setDelay, updateDelay, getDelays, clearDelays, resetAvailability, getAdjustedTime, getDoctorsWithDelaysByHospital, cleanupExpiredDelays } from '../../controller/doctorDelayController.js';
 import { orchestratorRateLimit } from '../../notificationOrchestrator/middleware/rateLimit.js';
 
 const router = express.Router();
@@ -70,6 +70,43 @@ const router = express.Router();
  *                       type: string
  */
 router.post('/delay', orchestratorRateLimit, setDelay);
+
+/**
+ * @swagger
+ * /api/doctor/delay/{doctorId}/{delayId}:
+ *   put:
+ *     summary: Update one existing doctor delay
+ *     description: Updates a single active delay using its subdocument ID returned by the GET delays endpoint.
+ *     tags: [Doctor Delay Management]
+ *     parameters:
+ *       - in: path
+ *         name: doctorId
+ *         required: true
+ *         schema: { type: string }
+ *       - in: path
+ *         name: delayId
+ *         required: true
+ *         description: delayId returned in each delay item by GET /api/doctor/delay/{doctorId}
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [date, startTime, durationMinutes, reason]
+ *             properties:
+ *               date: { type: string, format: date, example: '2026-12-18' }
+ *               startTime: { type: string, pattern: '^([01]?\\d|2[0-3]):[0-5]\\d$', example: '10:30' }
+ *               durationMinutes: { type: integer, minimum: 1, maximum: 480, example: 30 }
+ *               reason: { type: string, minLength: 1, maxLength: 500, example: 'Operation' }
+ *     responses:
+ *       200: { description: Delay updated successfully }
+ *       400: { description: Invalid update payload }
+ *       404: { description: Doctor or active delay not found }
+ *       409: { description: Another active delay already uses this date and start time }
+ */
+router.put('/delay/:doctorId/:delayId', orchestratorRateLimit, updateDelay);
 
 /**
  * @swagger

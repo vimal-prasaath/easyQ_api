@@ -1,13 +1,5 @@
-import admin from 'firebase-admin';
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url); 
-const serviceAccount = require('../cert/serviceAccount.json');
-
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
-}
+// Keep one Firebase Admin SDK instance and one credential-loading path across
+// the application. This avoids importing a bundled private service-account key.
+import admin from "./firebaseAdmin.js";
 
 export default admin;
-

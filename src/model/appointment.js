@@ -254,6 +254,8 @@ const appointmentSchema = new Schema({
         },
         sparse: true
     },
+    // Durable retry marker: cleared only after appointment.booked is in the outbox.
+    notificationEventPending: { type: Boolean, default: false, index: true },
    createdAt: {
         type: Date,
         default: Date.now
@@ -375,6 +377,8 @@ appointmentSchema.pre('save', function(next) {
     this.updatedAt = Date.now();
     next();
 });
+
+appointmentSchema.index({ notificationEventPending: 1, createdAt: 1 });
 
 const Appointment = model('Appointment', appointmentSchema);
 export default Appointment;
