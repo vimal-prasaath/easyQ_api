@@ -1,6 +1,8 @@
+import mongoose from 'mongoose';
 import AdminProfile from '../model/adminProfile.js';
 import Doctor from '../model/doctor.js';
 import Nurse from '../model/nurse.js';
+import Hospital from '../model/hospital.js';
 import { compareToken } from './tokenGenerator.js';
 import { EasyQError } from '../config/error.js';
 import { httpStatusCode } from '../util/statusCode.js';
@@ -67,15 +69,19 @@ export async function resolveBookedHospitalMember(req) {
     }
 
     let member;
+    let hospitalId;
     if (role === 'admin' || role === 'hospitaladmin') {
         member = await AdminProfile.findOne({ adminId: userId }).select('adminId hospitalId isActive ownerInfo username');
+        hospitalId = await resolveAdminHospitalCode(member?.hospitalId);
     } else if (role === 'doctor') {
-        member = await Doctor.findOne({ doctorId: userId }).select('doctorId hospitalId name');
+        member = await Doctor.findOne({ doctorId: userId }).select('doctorId hospitalId name permissions.scanQr');
+        hospitalId = member?.hospitalId ? String(member.hospitalId) : null;
     } else {
-        member = await Nurse.findOne({ nurseId: userId }).select('nurseId hospitalId name');
+        member = await Nurse.findOne({ nurseId: userId }).select('nurseId hospitalId name permissions.scanQr');
+        hospitalId = member?.hospitalId ? String(member.hospitalId) : null;
     }
 
-    if (!member?.hospitalId) {
+    if (!member || !hospitalId) {
         throw new EasyQError(
             'AuthorizationError',
             httpStatusCode.FORBIDDEN,
@@ -93,10 +99,38 @@ export async function resolveBookedHospitalMember(req) {
         );
     }
 
+    if ((role === 'doctor' || role === 'nurse') && member.permissions?.scanQr?.enabled !== true) {
+        throw new EasyQError(
+            'AuthorizationError',
+            httpStatusCode.FORBIDDEN,
+            true,
+            'You do not have permission to scan QR codes. Ask the hospital admin to enable scan access.'
+        );
+    }
+
     return {
         userId: String(userId),
         role: role === 'hospitaladmin' ? 'admin' : role,
-        hospitalId: String(member.hospitalId),
+        hospitalId,
         name: member.name || member.ownerInfo?.name || member.username || String(userId),
     };
+}
+
+/**
+ * Admin profiles store the hospital document id. Appointments use the public code (H0001).
+ */
+async function resolveAdminHospitalCode(storedHospitalId) {
+    if (!storedHospitalId) return null;
+
+    const value = String(storedHospitalId);
+    const looksLikeObjectId = mongoose.Types.ObjectId.isValid(value)
+        && String(new mongoose.Types.ObjectId(value)) === value;
+
+    if (looksLikeObjectId) {
+        const hospital = await Hospital.findById(value).select('hospitalId');
+        if (hospital?.hospitalId) return String(hospital.hospitalId);
+    }
+
+    const hospital = await Hospital.findOne({ hospitalId: value }).select('hospitalId');
+    return hospital?.hospitalId ? String(hospital.hospitalId) : null;
 }
