@@ -44,10 +44,18 @@ export async function getUnreadNotificationCount(actor, now = new Date()) {
 
 export async function markNotificationRead(actor, notificationId, now = new Date()) {
   const scope = { ...recipientScope(actor, now), notificationId };
-  const item = await Notification.findOneAndUpdate(scope, {
-    $set: { isRead: true, readAt: now },
-  }, { new: true }).lean();
-  if (item) return item;
+
+  // Atomically record only the first successful read transition.
+  const updated = await Notification.findOneAndUpdate(
+    { ...scope, isRead: false },
+    { $set: { isRead: true, readAt: now } },
+    { new: true },
+  ).lean();
+  if (updated) return updated;
+
+  // If already read, return the existing record without changing readAt.
+  const existing = await Notification.findOne(scope).lean();
+  if (existing) return existing;
   throw fail("NotFoundError", httpStatusCode.NOT_FOUND, "Notification not found.");
 }
 

@@ -11,7 +11,13 @@ export async function createAppointment(req, res, next) {
     const data = req.body;
     
     // Log API request
-    logApiRequest(req, { action: 'create_appointment', data });
+    logApiRequest(req, {
+        action: 'create_appointment',
+        patientId: data?.patientId,
+        doctorId: data?.doctorId,
+        hospitalId: data?.hospitalId,
+        appointmentDate: data?.appointmentDate,
+    });
 
     try {
         const newAppointment = await AppointmentService.createAppointment(data);
@@ -286,9 +292,28 @@ export async function getAppointmentById(req, res, next) {
 
 export async function processAppointment(req, res, next) {
     const { appointmentId, paymentDetails } = req.body;
-    const admin = req.headers['x-user-id']; 
+    const authenticatedRole = req.user?.data?.role;
+    const admin = req.user?.data?.userId;
 
-    logApiRequest(req, { action: 'process_appointment', appointmentId, admin, paymentDetails });
+    // This operation confirms payment and must not be callable anonymously or
+    // by a patient/Doctor/Nurse token. authenticateAdmin runs on the mounted
+    // route first; this role check keeps its multi-role token support scoped.
+    if (authenticatedRole !== 'admin' || !admin) {
+        return next(new EasyQError(
+            'AuthorizationError',
+            httpStatusCode.FORBIDDEN,
+            true,
+            'Only an authenticated Hospital Admin can confirm appointment payment.'
+        ));
+    }
+
+    logApiRequest(req, {
+        action: 'process_appointment',
+        appointmentId,
+        admin,
+        paymentStatus: paymentDetails?.paymentStatus,
+        hasTransactionId: Boolean(paymentDetails?.transactionId),
+    });
 
     try {
         if (!appointmentId || !paymentDetails || typeof paymentDetails !== 'object' || Object.keys(paymentDetails).length === 0) {

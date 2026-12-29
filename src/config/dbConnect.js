@@ -1,13 +1,16 @@
 import mongoose from "mongoose";
-import { dbLogger, logInfo, logError } from './logger.js';
+import { dbLogger } from './logger.js';
 import User from '../model/userProfile.js';
 
 const MONGO_URL = process.env.MONGO_URI;
+const DATABASE_NAME = process.env.MONGODB_DB_NAME || process.env.MONGO_DB_NAME || "easyQ_test";
 
-export const dbConnect = async () => {
+export const dbConnect = async ({ syncIndexes = true, autoIndex = true, autoCreate = true } = {}) => {
     try {
         await mongoose.connect(MONGO_URL, {
-            dbName: "easyQ_test",
+            dbName: DATABASE_NAME,
+            autoIndex,
+            autoCreate,
             useNewUrlParser: true,
             useUnifiedTopology: true,
             serverSelectionTimeoutMS: 10000, // 10 seconds timeout
@@ -15,18 +18,19 @@ export const dbConnect = async () => {
             socketTimeoutMS: 10000, // 10 seconds timeout
         });
         
-        dbLogger.info("✅ Database connected successfully!", {
-            url: MONGO_URL,
-            database: "easyQ_test"
+        dbLogger.info("Database connected successfully.", {
+            database: DATABASE_NAME,
         });
 
-        try {
-            await User.syncIndexes();
-            dbLogger.info("User collection indexes synced");
-        } catch (syncErr) {
-            dbLogger.warn("User.syncIndexes() failed (indexes may need manual update)", {
-                message: syncErr.message
-            });
+        if (syncIndexes) {
+            try {
+                await User.syncIndexes();
+                dbLogger.info("User collection indexes synced");
+            } catch (syncErr) {
+                dbLogger.warn("User.syncIndexes() failed (indexes may need manual update)", {
+                    message: syncErr.message
+                });
+            }
         }
 
         // Log database connection events
@@ -46,10 +50,10 @@ export const dbConnect = async () => {
         });
 
     } catch (error) {
-        dbLogger.error("❌ Database connection failed!", {
+        dbLogger.error("Database connection failed.", {
             error: error.message,
             stack: error.stack,
-            url: MONGO_URL
+            database: DATABASE_NAME,
         });
         throw error;
     }

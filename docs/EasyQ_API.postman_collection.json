@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "466a2e9b-a45c-41e9-b17d-ae10784fc36a",
     "name": "EasyQ API",
-    "description": "Master EasyQ API collection generated from live Express mounts.\n\nImport: Postman → Import → this JSON, then import EasyQ_API.postman_environment.json and select \"EasyQ API - Local\".\n\nBase URLs\n- Local: http://localhost:3000\n- Production: https://api2-cd3vrfxtha-uc.a.run.app\n\nPath notes (live routes, not Swagger)\n- Appointment CRUD is spelled /api/appoitment (typo in the mounted router).\n- User-side document upload/delete is /api/appointment (correct spelling).\n- Follow-up is /api/follow-up, not /api/appointment/follow-up.\n- Duplicate protected-router copies of /api/admin/onboarding, dashboard, and :adminId are omitted; use Hospital Admin instead.\n\nAuth\n- Bearer tokens are attached only where runtime middleware requires them.\n- Run the matching Login request first; test scripts save tokens into collection variables.\n- Patient POST /api/login expects a Firebase ID token in Authorization ({{userToken}}).\n- Super-admin routes are mounted without JWT middleware.\n\nLogin token capture\n- Admin signup/login/refresh → adminToken, adminRefreshToken, adminId\n- Doctor login/refresh → doctorToken, doctorRefreshToken\n- Nurse login/refresh → nurseToken, nurseRefreshToken\n- Common staff login/refresh → staffToken, staffRefreshToken\n- Super admin login → superAdminToken",
+    "description": "Master EasyQ API collection generated from live Express mounts.\n\nImport: Postman \u2192 Import \u2192 this JSON, then import EasyQ_API.postman_environment.json and select \"EasyQ API - Local\".\n\nBase URLs\n- Local: http://localhost:3000\n- Production: https://api2-cd3vrfxtha-uc.a.run.app\n\nPath notes (live routes, not Swagger)\n- Appointment CRUD is spelled /api/appoitment (typo in the mounted router).\n- User-side document upload/delete is /api/appointment (correct spelling).\n- Follow-up is /api/follow-up, not /api/appointment/follow-up.\n- Duplicate protected-router copies of /api/admin/onboarding, dashboard, and :adminId are omitted; use Hospital Admin instead.\n\nAuth\n- Bearer tokens are attached only where runtime middleware requires them.\n- Run the matching Login request first; test scripts save tokens into collection variables.\n- Patient POST /api/login expects a Firebase ID token in Authorization ({{userToken}}).\n- Super-admin routes are mounted without JWT middleware.\n\nLogin token capture\n- Admin signup/login/refresh \u2192 adminToken, adminRefreshToken, adminId\n- Doctor login/refresh \u2192 doctorToken, doctorRefreshToken\n- Nurse login/refresh \u2192 nurseToken, nurseRefreshToken\n- Common staff login/refresh \u2192 staffToken, staffRefreshToken\n- Super admin login \u2192 superAdminToken",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -4027,6 +4027,14 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
               }
             ],
             "url": {
@@ -4040,10 +4048,10 @@
                 "process"
               ]
             },
-            "description": "",
+            "description": "Admin-only payment confirmation. Requires an active, approved Admin assigned to the appointment hospital; Authorization: Bearer {{adminToken}} and x-user-id: {{adminId}}. This is not a payment-provider webhook signature verification endpoint.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"appointmentId\": \"{{appointmentId}}\",\n  \"paymentDetails\": {\n    \"method\": \"upi\",\n    \"transactionId\": \"TXN123\",\n    \"amount\": 1500\n  }\n}",
+              "raw": "{\n  \"appointmentId\": \"{{appointmentId}}\",\n  \"paymentDetails\": {\n    \"paymentStatus\": \"success\",\n    \"paymentMethod\": \"upi\",\n    \"transactionId\": \"TXN123\",\n    \"paymentAmount\": 1500,\n    \"currency\": \"INR\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"

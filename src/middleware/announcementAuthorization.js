@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import AdminProfile from "../model/adminProfile.js";
 import Doctor from "../model/doctor.js";
 import Nurse from "../model/nurse.js";
+import Hospital from "../model/hospital.js";
 import { resolveActiveAdminHospital } from "../util/adminHospitalAssignment.js";
 import { EasyQError } from "../config/error.js";
 import { httpStatusCode } from "../util/statusCode.js";

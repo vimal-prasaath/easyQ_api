@@ -7,7 +7,7 @@ import User from '../model/userProfile.js';
 
 /**
  * Create a follow-up appointment
- * POST /api/appointment/follow-up
+ * POST /api/follow-up
  */
 export const createFollowUpAppointment = async (req, res, next) => {
     try {
@@ -41,7 +41,7 @@ export const createFollowUpAppointment = async (req, res, next) => {
 
     } catch (error) {
         logError(error, {
-            endpoint: '/api/appointment/follow-up',
+            endpoint: '/api/follow-up',
             followUpData: req.body
         });
 
@@ -60,7 +60,7 @@ export const createFollowUpAppointment = async (req, res, next) => {
 
 /**
  * Get follow-up appointments for a patient
- * GET /api/appointment/follow-up/patient/{patientId}
+ * GET /api/follow-up/patient/{patientId}
  */
 export const getFollowUpAppointmentsByPatient = async (req, res, next) => {
     try {
@@ -151,7 +151,7 @@ export const getFollowUpAppointmentsByPatient = async (req, res, next) => {
 
     } catch (error) {
         logError(error, {
-            endpoint: '/api/appointment/follow-up/patient',
+            endpoint: '/api/follow-up/patient',
             patientId: req.params?.patientId
         });
 
@@ -170,7 +170,7 @@ export const getFollowUpAppointmentsByPatient = async (req, res, next) => {
 
 /**
  * Get follow-up appointments for a doctor
- * GET /api/appointment/follow-up/doctor/{doctorId}
+ * GET /api/follow-up/doctor/{doctorId}
  */
 export const getFollowUpAppointmentsByDoctor = async (req, res, next) => {
     try {
@@ -204,7 +204,7 @@ export const getFollowUpAppointmentsByDoctor = async (req, res, next) => {
 
     } catch (error) {
         logError(error, {
-            endpoint: '/api/appointment/follow-up/doctor',
+            endpoint: '/api/follow-up/doctor',
             doctorId: req.params?.doctorId
         });
 
@@ -223,7 +223,7 @@ export const getFollowUpAppointmentsByDoctor = async (req, res, next) => {
 
 /**
  * Get follow-up appointments for a hospital
- * GET /api/appointment/follow-up/hospital/{hospitalId}
+ * GET /api/follow-up/hospital/{hospitalId}
  */
 export const getFollowUpAppointmentsByHospital = async (req, res, next) => {
     try {
@@ -257,7 +257,7 @@ export const getFollowUpAppointmentsByHospital = async (req, res, next) => {
 
     } catch (error) {
         logError(error, {
-            endpoint: '/api/appointment/follow-up/hospital',
+            endpoint: '/api/follow-up/hospital',
             hospitalId: req.params?.hospitalId
         });
 
@@ -276,7 +276,7 @@ export const getFollowUpAppointmentsByHospital = async (req, res, next) => {
 
 /**
  * Get follow-up appointments created by a specific user
- * GET /api/appointment/follow-up/creator/{createdBy}/{createdById}
+ * GET /api/follow-up/creator/{createdBy}/{createdById}
  */
 export const getFollowUpAppointmentsByCreator = async (req, res, next) => {
     try {
@@ -322,7 +322,7 @@ export const getFollowUpAppointmentsByCreator = async (req, res, next) => {
 
     } catch (error) {
         logError(error, {
-            endpoint: '/api/appointment/follow-up/creator',
+            endpoint: '/api/follow-up/creator',
             createdBy: req.params?.createdBy,
             createdById: req.params?.createdById
         });

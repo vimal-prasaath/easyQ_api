@@ -77,7 +77,7 @@ export async function publishNow(actor, announcementId, now = new Date()) {
   try {
     await publishAnnouncementNotification(published);
   } catch (error) {
-    logError("Failed to enqueue/process Admin notification for published announcement", {
+    logError("Failed to enqueue/process announcement notifications", {
       announcementId, hospitalId: actor.hospitalId, message: error.message,
     });
   }
@@ -158,7 +158,7 @@ export async function publishDueAnnouncements(now = new Date(), batchSize = 100)
       try {
         await enqueueAnnouncementPublishedEvent({ ...item, publishedAt: now });
       } catch (error) {
-        logError("Failed to enqueue Admin notification for scheduled announcement", {
+        logError("Failed to enqueue scheduled announcement notification event", {
           announcementId: item.announcementId, hospitalId: item.hospitalId, message: error.message,
         });
       }

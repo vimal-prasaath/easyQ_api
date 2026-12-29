@@ -79,7 +79,7 @@ Example response:
 
 ### List and details
 
-`GET /?status=Draft&priority=High&audience=Doctors&search=clinic&startDate=2026-12-01&endDate=2026-12-31&page=1&limit=20` supports optional filters. Dates filter `createdAt`; `limit` is 1–100 (default 20). `GET /:announcementId` retrieves any status for an Admin of the owning hospital. IDs use `AN` plus six digits. Responses omit internal storage keys.
+`GET /?status=Draft&priority=High&audience=Doctors&search=clinic&startDate=2026-12-01&endDate=2026-12-31&page=1&limit=20` supports optional filters. Dates filter `createdAt`; `limit` is 1â€“100 (default 20). `GET /:announcementId` retrieves any status for an Admin of the owning hospital. IDs use `AN` plus six digits. Responses omit internal storage keys.
 
 ### Update, delete, publish, schedule, archive
 
@@ -142,6 +142,16 @@ A staff download requires the announcement to be Published and targeted to that 
 
 The module uses existing `MONGO_URI`, `JWT_SECRET`, `SERVICE_ACCOUNT_PATH`, and `STORAGE_BUCKET_NAME` settings; do not commit their values or service-account files. Run locally with Node.js 22 and `npm install`, then `npm start` (or `npm run dev`). For integration tests, use a non-production MongoDB database and a private Firebase Storage test bucket/service account. No frontend code or contract was available during implementation; this document is the backend contract for later integration.
 
-## Admin Notification Center integration
+## Announcement In-App Notification Center integration
 
-Publishing an announcement now also queues an idempotent `announcement.published` event for the Admin In-App Notification Center. This applies to both immediate publishing and scheduled publishing. The existing `announcementPublisher` Firebase schedule also retries pending announcement-event creation and processes the notification outbox. See [NOTIFICATION_CENTER_API.md](./NOTIFICATION_CENTER_API.md) for the notification endpoints, event flow, and retry behavior.
+Immediate and scheduled publication both enqueue the same idempotent `announcement.published` outbox event. The event creates one MongoDB notification per trusted recipient:
+
+- Every supported audience includes the active, approved owning Admin.
+- `All Staff` includes activated Doctors and Nurses from that hospital.
+- `Doctors` includes activated Doctors from that hospital.
+- `Nurses` includes activated Nurses from that hospital.
+- Selecting `Doctors` and `Nurses` includes both groups.
+
+Staff recipients are resolved by the backend from the announcement's verified hospital and `isPasswordSet: true`. Clinical availability and Nurse duty status are not used as activation filters. Help Desk publishing and scheduling remain blocked because there is no verified Help Desk membership source. Recipient IDs supplied by a client are never used.
+
+The Admin's historical dedupe key remains unchanged; Doctor and Nurse keys include their role and ID. Outbox retries skip already-created recipient documents and retry only missing writes. A notification delivery failure does not reverse publication. Existing `/api/notifications` routes and the staff `/visible` feed are unchanged. This workflow creates MongoDB-backed in-app records only; it does not implement FCM push. See [NOTIFICATION_CENTER_API.md](./NOTIFICATION_CENTER_API.md) for the response contract, retry behavior, backfill and deployment instructions.

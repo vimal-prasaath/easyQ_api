@@ -193,7 +193,7 @@ const protectedRoutesConfig = [
     // --- Appoitment ROUTES ---
     { path: '/appoitment', method: 'post', resourceType: 'appointment', action: 'create', handlers: [appointmentLimiter,createAppointment] },
     { path: '/appoitment/check', method: 'post', resourceType: 'appointment', action: 'create', handlers: [safeCreateAppointment] },
-    { path: '/appoitment/process', method: 'post', resourceType: 'appointment', action: 'process_payment', handlers: [processAppointment] },
+    { path: '/appoitment/process', method: 'post', resourceType: 'appointment', action: 'process_payment', handlers: [authenticateAdmin, adminVerificationCheck, processAppointment] },
     // --- APPOINTMENT SUMMARY ROUTE ---
     { path: '/appointsummary', method: 'post', resourceType: 'appointment_summary', action: 'read', handlers: [authenticateAdmin, adminVerificationCheck, getAppointmentsSummary] },
     

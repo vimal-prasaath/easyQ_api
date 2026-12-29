@@ -6,7 +6,7 @@ import { NOTIFICATION_CATEGORIES, NOTIFICATION_PRIORITIES } from "../constants/n
 const badRequest = (message) => new EasyQError("ValidationError", httpStatusCode.BAD_REQUEST, true, message);
 
 export function validateNotificationId(value) {
-  if (!/^NTF\d{6}$/.test(value || "")) throw badRequest("Invalid notificationId.");
+  if (!/^NTF\d{6,}$/.test(value || "")) throw badRequest("Invalid notificationId.");
   return value;
 }
 

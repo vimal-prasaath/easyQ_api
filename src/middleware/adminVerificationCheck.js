@@ -13,6 +13,7 @@ const ADMIN_VERIFICATION_REQUIRED_ROUTES = [
     '/doctor/update-image-url',
     '/documents/upload',
     '/appointsummary',
+    '/appoitment/process',
     'documents',
 ];
 

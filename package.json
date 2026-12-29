@@ -63,5 +63,10 @@
   },
   "engines": {
     "node": "22"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true,
+    "@firebase/util@1.12.1": true,
+    "protobufjs@7.5.3": true
   }
 }

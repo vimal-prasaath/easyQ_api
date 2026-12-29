@@ -3,6 +3,7 @@ import Appointment from '../model/appointment.js';
 import User from '../model/userProfile.js';
 import Doctor from '../model/doctor.js';
 import Hospital from '../model/hospital.js';
+import AdminProfile from '../model/adminProfile.js';
 import { google } from 'googleapis';
 import { EasyQError } from '../config/error.js';
 import { httpStatusCode } from '../util/statusCode.js';
@@ -120,7 +121,7 @@ export class AppointmentService {
             // Add token information, patient address, and batch info to appointment data
             const appointmentWithToken = {
                 ...appointmentData,
-                notificationEventPending: true,
+                notificationEventPending: false,
                 slotNumber: tokenInfo.slotNumber,
                 tokenNumber: tokenInfo.tokenNumber,
                 tokenDisplay: tokenInfo.tokenDisplay,
@@ -134,17 +135,10 @@ export class AppointmentService {
             // Create appointment with schema validation
             const newAppointment = await Appointment.create(appointmentWithToken);
 
-            // Durable in-app notification event. The appointment is already committed;
-            // notification delivery is asynchronous and must never fail the booking API.
-            try {
-                const { enqueueAppointmentBookedEvent } = await import('./notificationEventService.js');
-                await enqueueAppointmentBookedEvent(newAppointment.toObject());
-            } catch (notificationQueueError) {
-                logWarn('Appointment notification event enqueue failed; scheduled retry will recover it', {
-                    appointmentId: newAppointment.appointmentId,
-                    error: notificationQueueError.message,
-                });
-            }
+            // Appointment creation may still represent a provisional booking. The
+            // client-supplied paymentStatus is not proof of payment, so do not create
+            // Admin/Doctor notifications here. processAppointment() is the existing
+            // trusted confirmation path and enqueues the durable event after success.
 
             // Get user for Google Calendar integration
             const user = await User.findOne({ userId: appointmentData.patientId });
@@ -209,7 +203,9 @@ export class AppointmentService {
             logError('Error creating appointment', {
                 error: error.message,
                 stack: error.stack,
-                appointmentData
+                patientId: appointmentData?.patientId,
+                doctorId: appointmentData?.doctorId,
+                hospitalId: appointmentData?.hospitalId,
             });
             throw error;
         }
@@ -413,7 +409,12 @@ export class AppointmentService {
     }
 
      static async processAppointment(appointmentId, changedByUserId, paymentDetails) {
-        logInfo('Processing appointment', { appointmentId, changedByUserId, paymentDetails });
+        logInfo('Processing appointment payment confirmation', {
+            appointmentId,
+            changedByUserId,
+            paymentStatus: paymentDetails?.paymentStatus,
+            hasTransactionId: Boolean(paymentDetails?.transactionId),
+        });
 
         try {
             const appointment = await Appointment.findOne({ appointmentId });
@@ -427,8 +428,34 @@ export class AppointmentService {
                 );
             }
 
+            // The mounted payment-confirmation route is Admin-only. Confirm that
+            // the authenticated Admin is the owner of this appointment's Hospital,
+            // and that the Admin profile is still active and approved.
+            if (!changedByUserId) {
+                throw new EasyQError(
+                    'AuthorizationError',
+                    httpStatusCode.FORBIDDEN,
+                    true,
+                    'An authenticated Hospital Admin is required to process this appointment.'
+                );
+            }
+
+            const [hospital, adminProfile] = await Promise.all([
+                Hospital.findOne({ hospitalId: appointment.hospitalId }).select('hospitalId adminId').lean(),
+                AdminProfile.findOne({ adminId: changedByUserId }).select('adminId isActive verificationStatus').lean(),
+            ]);
+
+            if (!hospital || hospital.adminId !== changedByUserId || !adminProfile || adminProfile.isActive !== true || adminProfile.verificationStatus !== 'Approved') {
+                throw new EasyQError(
+                    'AuthorizationError',
+                    httpStatusCode.FORBIDDEN,
+                    true,
+                    'Only the active, approved Admin assigned to this appointment hospital can confirm payment.'
+                );
+            }
+
             // Validate payment status first
-            if (!paymentDetails || !paymentDetails.paymentStatus || paymentDetails.paymentStatus.toLowerCase() !== 'success') {
+            if (!paymentDetails || typeof paymentDetails.paymentStatus !== 'string' || paymentDetails.paymentStatus.toLowerCase() !== 'success') {
                 throw new EasyQError(
                     'ValidationError',
                     httpStatusCode.BAD_REQUEST,
@@ -452,17 +479,15 @@ export class AppointmentService {
             // Handle transaction ID
             if (paymentDetails.transactionId) {
                 if (appointment.transactionId && appointment.transactionId === paymentDetails.transactionId) {
-                    logInfo('Transaction ID already exists and matches for this appointment; no update needed.', { appointmentId, transactionId: paymentDetails.transactionId });
+                    logInfo('Payment transaction reference already matches this appointment.', { appointmentId });
                 } else if (appointment.transactionId && appointment.transactionId !== paymentDetails.transactionId) {
-                    logWarn('Existing transaction ID found but a new one provided. Updating transaction ID.', {
+                    logWarn('Existing payment transaction reference differs; updating the stored reference.', {
                         appointmentId,
-                        oldTransactionId: appointment.transactionId,
-                        newTransactionId: paymentDetails.transactionId
                     });
                     appointment.transactionId = paymentDetails.transactionId;
                 } else {
                     appointment.transactionId = paymentDetails.transactionId;
-                    logInfo('New transaction ID added to appointment.', { appointmentId, transactionId: paymentDetails.transactionId });
+                    logInfo('Payment transaction reference added to appointment.', { appointmentId });
                 }
             } else {
                 logWarn('Payment successful but no transaction ID provided for appointment.', { appointmentId });
@@ -471,6 +496,7 @@ export class AppointmentService {
 
             logInfo('Payment details updated for appointment.', { appointmentId });
             appointment.status = 'completed';
+            appointment.notificationEventPending = true;
 
             appointment.statusHistory.push({
                 status: 'completed',
@@ -479,7 +505,23 @@ export class AppointmentService {
             });
 
             await appointment.save();
-            logInfo('Appointment status updated to completed and saved.', { appointmentId });
+            logInfo('Appointment payment confirmed and status updated.', { appointmentId });
+
+            // Persisted payment confirmation is the booking event boundary. If enqueueing
+            // fails, notificationEventPending remains true for scheduled recovery.
+            try {
+                const { enqueueAppointmentBookedEvent, processNotificationOutbox } = await import('./notificationEventService.js');
+                const outboxEvent = await enqueueAppointmentBookedEvent(appointment.toObject());
+                // Deliver this confirmed appointment immediately instead of waiting
+                // for the next scheduled publisher tick. The scheduled worker remains
+                // the durable fallback if this request cannot complete delivery.
+                await processNotificationOutbox({ batchSize: 1, eventKey: outboxEvent.eventKey });
+            } catch (notificationQueueError) {
+                logWarn('Confirmed appointment notification event enqueue failed; scheduled retry will recover it', {
+                    appointmentId: appointment.appointmentId,
+                    error: notificationQueueError.message,
+                });
+            }
 
             return appointment;
         } catch (error) {
@@ -488,7 +530,8 @@ export class AppointmentService {
                 stack: error.stack,
                 appointmentId,
                 changedByUserId,
-                paymentDetails
+                paymentStatus: paymentDetails?.paymentStatus,
+                hasTransactionId: Boolean(paymentDetails?.transactionId),
             });
             throw error;
         }

@@ -10,7 +10,7 @@ export async function runAnnouncementSchedule() {
   const appointmentEvents = await enqueuePendingAppointmentEvents({ batchSize: 200 });
   const notificationResult = await processNotificationOutbox({ batchSize: 200 });
   const combined = { ...result, notificationEvents: enqueuedResult, appointmentEvents, notifications: notificationResult };
-  logInfo("Announcement scheduled publishing and notification processing completed", combined);
+  logInfo("Scheduled publishing and notification outbox processing completed", combined);
   return combined;
 }
 
@@ -18,7 +18,7 @@ export async function handleAnnouncementSchedule() {
   try {
     return await runAnnouncementSchedule();
   } catch (error) {
-    logError("Announcement scheduled publishing failed", { name: error.name, message: error.message });
+    logError("Scheduled publishing and notification outbox processing failed", { name: error.name, message: error.message });
     throw error;
   }
 }

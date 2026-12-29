@@ -28,7 +28,7 @@ const announcementSchema = new Schema({
   scheduledAt: { type: Date, default: null },
   publishedAt: { type: Date, default: null },
   archivedAt: { type: Date, default: null },
-  // Internal retry flag for durable creation of the Admin notification outbox event.
+  // Internal retry flag for durable creation of the announcement notification outbox event.
   notificationEventPending: { type: Boolean, default: false, index: true },
   createdById: { type: String, required: true, index: true },
   createdByRole: { type: String, enum: ["admin"], required: true },

@@ -201,9 +201,9 @@ This document provides a comprehensive list of all API endpoints in the EasyQ sy
 | GET | `/api/appoitment/doctor/:doctorId` | Get appointments by doctor |
 | GET | `/api/appoitment/hospital/:hospitalId` | Get appointments by hospital |
 | GET | `/api/appoitment/userId/:patientId` | Get appointments by patient |
-| POST | `/api/appoitment/:appointmentId/documents/upload` | Upload appointment documents |
-| GET | `/api/appoitment/:appointmentId/documents` | Get appointment documents |
-| DELETE | `/api/appoitment/:appointmentId/documents` | Delete appointment document |
+| POST | `/api/appointment/:appointmentId/documents/upload` | Upload appointment documents |
+| GET | `/api/appointment/:appointmentId/documents` | Get appointment documents |
+| DELETE | `/api/appointment/:appointmentId/documents` | Delete appointment document |
 | POST | `/api/appointsummary` | Get appointments summary |
 
 ---
@@ -213,6 +213,10 @@ This document provides a comprehensive list of all API endpoints in the EasyQ sy
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/api/follow-up` | Create follow-up appointment |
+| GET | `/api/follow-up/patient/:patientId` | Get follow-up appointments for patient |
+| GET | `/api/follow-up/doctor/:doctorId` | Get follow-up appointments for Doctor |
+| GET | `/api/follow-up/hospital/:hospitalId` | Get follow-up appointments for hospital |
+| GET | `/api/follow-up/creator/:createdBy/:createdById` | Get follow-up appointments by creator |
 | GET | `/api/follow-up/patient/:patientId` | Get follow-up appointments by patient |
 | GET | `/api/follow-up/doctor/:doctorId` | Get follow-up appointments by doctor |
 | GET | `/api/follow-up/hospital/:hospitalId` | Get follow-up appointments by hospital |
@@ -443,3 +447,12 @@ This document provides a comprehensive list of all API endpoints in the EasyQ sy
 **Last Updated**: Generated from codebase analysis
 **API Base URL**: Configured via environment variables
 
+
+
+### Appointment booking notifications
+
+The existing `POST /api/appoitment/process` payment-confirmation path creates a durable `appointment.booked:<appointmentId>` outbox event after saving successful payment status. The event processor reloads the persisted Appointment and creates exactly two MongoDB Notification documents: one for the active, approved owning Hospital Admin and one for the activated Doctor selected on the Appointment. Other Doctors and other hospitals are excluded. A `Pending` payment does not trigger these staff notifications; the existing `/api/appoitment/process` payment-success operation enqueues the same event. The capacity-only `/api/appoitment/check` endpoint never creates an appointment or notification.
+
+`POST /api/appoitment/process` requires an Admin Bearer access token and an `x-user-id` header matching that token's Admin ID. The Admin must be active, approved and assigned to the appointment hospital. This endpoint is an Admin-authorized confirmation flow; the repository does not currently implement a payment-provider webhook signature check. Do not treat its request body as gateway-verified payment evidence.
+
+Notification records are persistent and retrieved through the existing `/api/notifications` endpoints. They remain available across logout/login until the configured `IN_APP_NOTIFICATION_RETENTION_DAYS` expiry (default 15 days). Patient FCM behavior is unchanged and is not the source of in-app notification history. See [Notification Center API](./NOTIFICATION_CENTER_API.md) for the full recipient, deduplication and retry behavior.

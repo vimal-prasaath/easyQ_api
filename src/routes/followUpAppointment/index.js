@@ -6,7 +6,7 @@ const router = express.Router();
 
 /**
  * @swagger
- * /api/appointment/follow-up:
+ * /api/follow-up:
  *   post:
  *     summary: Create a follow-up appointment
  *     description: Create a follow-up appointment for a patient after checkout. Automatically sends notification to patient.
@@ -131,7 +131,7 @@ router.post('/', orchestratorRateLimit, createFollowUpAppointment);
 
 /**
  * @swagger
- * /api/appointment/follow-up/patient/{patientId}:
+ * /api/follow-up/patient/{patientId}:
  *   get:
  *     summary: Get follow-up appointments for a patient
  *     description: Retrieve all follow-up appointments for a specific patient
@@ -213,7 +213,7 @@ router.get('/patient/:patientId', orchestratorRateLimit, getFollowUpAppointments
 
 /**
  * @swagger
- * /api/appointment/follow-up/doctor/{doctorId}:
+ * /api/follow-up/doctor/{doctorId}:
  *   get:
  *     summary: Get follow-up appointments for a doctor
  *     description: Retrieve all follow-up appointments for a specific doctor
@@ -233,7 +233,7 @@ router.get('/doctor/:doctorId', orchestratorRateLimit, getFollowUpAppointmentsBy
 
 /**
  * @swagger
- * /api/appointment/follow-up/hospital/{hospitalId}:
+ * /api/follow-up/hospital/{hospitalId}:
  *   get:
  *     summary: Get follow-up appointments for a hospital
  *     description: Retrieve all follow-up appointments for a specific hospital
@@ -253,7 +253,7 @@ router.get('/hospital/:hospitalId', orchestratorRateLimit, getFollowUpAppointmen
 
 /**
  * @swagger
- * /api/appointment/follow-up/creator/{createdBy}/{createdById}:
+ * /api/follow-up/creator/{createdBy}/{createdById}:
  *   get:
  *     summary: Get follow-up appointments created by a specific user
  *     description: Retrieve all follow-up appointments created by a specific admin, doctor, or nurse

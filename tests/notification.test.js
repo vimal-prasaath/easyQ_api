@@ -5,6 +5,8 @@ import Notification from "../src/model/notification.js";
 
 test("notification identifiers require the generated NTF format", () => {
   assert.equal(validateNotificationId("NTF000123"), "NTF000123");
+  assert.equal(validateNotificationId("NTF1000000"), "NTF1000000");
+  assert.equal(validateNotificationId("NTF123456789"), "NTF123456789");
   assert.throws(() => validateNotificationId("NTF123"));
   assert.throws(() => validateNotificationId("AN000123"));
 });

@@ -1400,7 +1400,7 @@ export const swaggerPaths = {
   },
 
   // Appointment Paths
-  '/api/appointment': {
+  '/api/appoitment': {
     post: {
       summary: 'Create a new appointment',
       tags: ['Appointments'],
@@ -1420,7 +1420,69 @@ export const swaggerPaths = {
       }
     }
   },
-  '/api/appointment/{appointmentId}': {
+  '/api/appoitment/check': {
+    post: {
+      summary: 'Validate appointment capacity without creating a booking',
+      tags: ['Appointments'],
+      security: [{ BearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/Appointment' } } },
+      },
+      responses: {
+        200: { description: 'Appointment capacity validation completed; no appointment or notification is created.' },
+        400: { description: 'Invalid input data' },
+      },
+    },
+  },
+  '/api/appoitment/process': {
+    post: {
+      summary: 'Admin manual payment confirmation and immediate booking notification delivery',
+      tags: ['Appointments'],
+      security: [{ BearerAuth: [] }],
+      parameters: [
+        {
+          in: 'header',
+          name: 'x-user-id',
+          required: true,
+          schema: { type: 'string' },
+          description: 'Must match the Admin ID in the Bearer access token. This is an Admin-authorized manual confirmation, not a payment-gateway webhook.',
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['appointmentId', 'paymentDetails'],
+              properties: {
+                appointmentId: { type: 'string' },
+                paymentDetails: {
+                  type: 'object',
+                  required: ['paymentStatus'],
+                  properties: {
+                    paymentStatus: { type: 'string', example: 'success' },
+                    transactionId: { type: 'string' },
+                    paymentAmount: { type: 'number' },
+                    currency: { type: 'string', example: 'INR' },
+                    paymentMethod: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: { description: 'Admin-confirmed payment persisted; the appointment outbox event is processed immediately when possible, with scheduled recovery on failure. This endpoint does not verify gateway signatures.' },
+        400: { description: 'Payment is not successful or request is invalid' },
+        403: { description: 'Only the active, approved owning Hospital Admin may confirm payment.' },
+        404: { description: 'Appointment not found' },
+      },
+    },
+  },
+  '/api/appoitment/{appointmentId}':{
     put: {
       summary: 'Update an appointment',
       tags: ['Appointments'],
