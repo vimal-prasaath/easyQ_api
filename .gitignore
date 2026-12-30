@@ -8,3 +8,6 @@ collection
 
 # Credentials — keep a local copy, never commit it
 src/cert/serviceAccount.json
+# Environment and secrets
+.env*
+!.env.example

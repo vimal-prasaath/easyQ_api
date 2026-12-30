@@ -1,12 +1,10 @@
 /**
- * Staff booking notifications are emitted only after the existing backend
- * payment-confirmation flow has completed the appointment. A client-supplied
- * paymentStatus alone is not proof of successful payment.
+ * Staff booking notifications are emitted as soon as the appointment is booked.
+ * They do not depend on payment. A cancelled appointment never notifies staff.
  */
-const CONFIRMED_PAYMENT_STATUSES = new Set(["success", "paid"]);
+const CANCELLED_STATUSES = new Set(["cancelled", "canceled"]);
 
 export function isAppointmentBookingConfirmed(appointment) {
-  const paymentStatus = String(appointment?.paymentStatus || "").trim().toLowerCase();
   const appointmentStatus = String(appointment?.status || "").trim().toLowerCase();
-  return CONFIRMED_PAYMENT_STATUSES.has(paymentStatus) && appointmentStatus === "completed";
+  return Boolean(appointmentStatus) && !CANCELLED_STATUSES.has(appointmentStatus);
 }

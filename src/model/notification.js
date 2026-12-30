@@ -45,7 +45,7 @@ export async function createNextNotificationId() {
   return `NTF${String(counter.sequence_value).padStart(6, "0")}`;
 }
 
-notificationSchema.pre("save", async function generateNotificationId() {
+notificationSchema.pre("validate", async function generateNotificationId() {
   if (!this.notificationId) {
     this.notificationId = await createNextNotificationId();
   }

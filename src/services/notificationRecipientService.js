@@ -43,7 +43,8 @@ export async function resolveAppointmentBookingRecipients({ hospitalId, doctorId
   // role-specific diagnostics instead of hiding which relationship is invalid.
   const [adminResult, doctorResult, hospitalResult] = await Promise.allSettled([
     resolveHospitalAdminRecipient(hospitalId),
-    Doctor.findOne({ doctorId, hospitalId, isPasswordSet: true })
+    // A doctor who has not set a password yet must not block the Admin's notification.
+    Doctor.findOne({ doctorId, hospitalId })
       .select("doctorId hospitalId name").lean(),
     Hospital.findOne({ hospitalId, isActive: true }).select("hospitalId name isActive").lean(),
   ]);
@@ -55,7 +56,7 @@ export async function resolveAppointmentBookingRecipients({ hospitalId, doctorId
   if (doctorResult.status === "rejected") {
     recipientErrors.push({ role: "doctor", recipientId: doctorId, reason: doctorResult.reason?.message || String(doctorResult.reason) });
   } else if (!doctorResult.value) {
-    recipientErrors.push({ role: "doctor", recipientId: doctorId, reason: `Doctor ${doctorId} is not activated or does not belong to hospital ${hospitalId}.` });
+    recipientErrors.push({ role: "doctor", recipientId: doctorId, reason: `Doctor ${doctorId} does not belong to hospital ${hospitalId}.` });
   }
   if (hospitalResult.status === "rejected") {
     recipientErrors.push({ role: "hospital", recipientId: null, reason: hospitalResult.reason?.message || String(hospitalResult.reason) });

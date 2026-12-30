@@ -4,7 +4,7 @@
   "main": "src/index.js",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/admin-hospital-assignment.test.js tests/announcement.test.js tests/notification.test.js",
+    "test": "node --test tests/admin-hospital-assignment.test.js tests/announcement.test.js tests/notification.test.js tests/notification-recipient.test.js tests/announcement-notification-delivery.test.js tests/notification-service-scope.test.js tests/appointment-booking-notification.test.js tests/appointment-payment-route-security.test.js",
     "notifications:backfill-ids": "node scripts/backfill-notification-ids.js",
     "start": "node src/index.js",
     "deploy": "firebase deploy --only functions:api2",
@@ -14,7 +14,11 @@
     "db:reset": "node scripts/reset-database.js --dry-run",
     "db:reset:run": "node scripts/reset-database.js --confirm RESET",
     "db:reset:all": "node scripts/reset-database.js --all --dry-run",
-    "db:reset:all:run": "node scripts/reset-database.js --all --confirm RESET"
+    "db:reset:all:run": "node scripts/reset-database.js --all --confirm RESET",
+    "notifications:backfill-announcements": "node src/scripts/backfill-announcement-notifications.js",
+    "notifications:recover-failed-appointments": "node src/scripts/recover-failed-appointment-notifications.js",
+    "deploy:production": "firebase deploy --only functions:api2,functions:announcementPublisher",
+    "deploy:publisher": "firebase deploy --only functions:announcementPublisher"
   },
   "keywords": [],
   "author": "",

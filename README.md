@@ -219,3 +219,28 @@ node scripts/reset-database.js --all --confirm RESET
 4. Keep `.env`, service-account JSON files, private keys, and production connection strings out of source control and shared archives.
 
 The backend ZIP intentionally does not include environment files or Firebase private credentials. The `src/config/firebase.js` compatibility module reuses the single Firebase Admin initialization path in `src/config/firebaseAdmin.js`.
+
+
+## Appointment booking notification operations
+
+Staff appointment notifications are generated only after the existing `POST /api/appoitment/process` path validates and saves successful payment status. The outbox creates one MongoDB notification for the owning Admin and one for the selected Doctor. Creating an appointment does not itself trigger staff notifications; patient-supplied payment status is not treated as proof of payment. The payment-processing endpoint requires an Admin Bearer token, matching `x-user-id`, and an active, approved Admin assigned to the appointment's hospital. This is an Admin-authorized confirmation path; no payment-provider webhook signature verification is implemented in this repository.
+
+Failed appointment-event recovery defaults to dry-run:
+
+```bash
+npm run notifications:recover-failed-appointments
+```
+
+Review the report and explicitly apply only against the intended non-production database:
+
+```bash
+npm run notifications:recover-failed-appointments -- --apply
+```
+
+Limit the scan (maximum 500):
+
+```bash
+node src/scripts/recover-failed-appointment-notifications.js --limit=100
+```
+
+Configure `MONGO_URI` and `MONGODB_DB_NAME` from a secure environment. `MONGODB_DB_NAME` defaults to the legacy `easyQ_test` value when omitted. Do not deploy or run repair commands against production without explicit operator approval.

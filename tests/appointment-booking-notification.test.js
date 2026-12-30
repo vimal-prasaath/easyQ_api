@@ -70,13 +70,13 @@ function mockNotificationStorage(t, { failDoctorOnce = false } = {}) {
   return { documents, created };
 }
 
-test("payment confirmation accepts existing Success/Paid variants and rejects provisional values", () => {
+test("a booking notifies staff whatever its payment state, but not when cancelled", () => {
   assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Success", status: "completed" }), true);
   assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "success", status: "Completed" }), true);
   assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Paid", status: "completed" }), true);
-  assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Pending", status: "completed" }), false);
-  assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Failed", status: "completed" }), false);
-  assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Paid", status: "Scheduled" }), false);
+  assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Pending", status: "Scheduled" }), true);
+  assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Pending", status: "Cancelled" }), false);
+  assert.equal(isAppointmentBookingConfirmed({ paymentStatus: "Paid", status: "canceled" }), false);
   assert.equal(isAppointmentBookingConfirmed(undefined), false);
 });
 
@@ -124,8 +124,8 @@ test("booking creates one persistent Admin and one selected Doctor notification"
   assert.match(doctor.message, /with you/);
 });
 
-test("provisional payment does not create appointment notifications", async t => {
-  mockPersistedAppointment(t, { ...persistedAppointment, paymentStatus: "Pending" });
+test("a cancelled appointment does not create appointment notifications", async t => {
+  mockPersistedAppointment(t, { ...persistedAppointment, status: "Cancelled" });
   let resolverCalls = 0;
   await assert.rejects(
     createAppointmentBookingNotifications(event, { recipientResolver: async () => { resolverCalls += 1; return recipients; } }),
@@ -154,7 +154,7 @@ test("partial recipient write failure is retryable without duplicating the succe
   assert.equal(storage.created.filter(item => item.recipientRole === "admin").length, 1);
 });
 
-test("enqueue uses the persisted appointment values and refuses pending payment", async t => {
+test("enqueue uses the persisted appointment values and refuses a cancelled appointment", async t => {
   let outboxInsert;
   let appointmentRecord = { ...persistedAppointment, doctorId: "D0002", notificationEventPending: true };
   t.mock.method(Appointment, "findOne", () => query(appointmentRecord));
@@ -169,7 +169,7 @@ test("enqueue uses the persisted appointment values and refuses pending payment"
   assert.equal(outboxInsert.filter.eventKey, "appointment.booked:AP12345");
   assert.equal(outboxInsert.update.$setOnInsert.payload.doctorId, "D0002");
 
-  appointmentRecord = { ...appointmentRecord, paymentStatus: "Pending", status: "Scheduled" };
+  appointmentRecord = { ...appointmentRecord, status: "Cancelled" };
   await assert.rejects(
     enqueueAppointmentBookedEvent({ appointmentId: "AP12345", hospitalId: "H0001" }),
     error => error.code === "APPOINTMENT_NOT_CONFIRMED",

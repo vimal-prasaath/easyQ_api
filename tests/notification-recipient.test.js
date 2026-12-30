@@ -135,7 +135,7 @@ test("appointment recipients are exactly the owning Admin and selected activated
     { recipientId: "A0001", recipientRole: "admin", hospitalId: "H0001" },
     { recipientId: "D0002", recipientRole: "doctor", hospitalId: "H0001" },
   ]);
-  assert.deepEqual(doctorFilter, { doctorId: "D0002", hospitalId: "H0001", isPasswordSet: true });
+  assert.deepEqual(doctorFilter, { doctorId: "D0002", hospitalId: "H0001" });
 });
 
 test("appointment recipient resolution reports both recipient relationship failures", async t => {

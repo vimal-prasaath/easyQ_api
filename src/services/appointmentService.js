@@ -135,11 +135,6 @@ export class AppointmentService {
             // Create appointment with schema validation
             const newAppointment = await Appointment.create(appointmentWithToken);
 
-            // Appointment creation may still represent a provisional booking. The
-            // client-supplied paymentStatus is not proof of payment, so do not create
-            // Admin/Doctor notifications here. processAppointment() is the existing
-            // trusted confirmation path and enqueues the durable event after success.
-
             // Get user for Google Calendar integration
             const user = await User.findOne({ userId: appointmentData.patientId });
 
@@ -188,6 +183,23 @@ export class AppointmentService {
                 appointmentData.patientId,
                 appointmentData.hospitalId
             );
+
+            // In-app notification for the booked hospital's Admin and the selected Doctor.
+            // A failure here never fails the booking; the scheduled worker retries it.
+            try {
+                await Appointment.updateOne(
+                    { appointmentId: newAppointment.appointmentId },
+                    { $set: { notificationEventPending: true } }
+                );
+                const { enqueueAppointmentBookedEvent, processNotificationOutbox } = await import('./notificationEventService.js');
+                const outboxEvent = await enqueueAppointmentBookedEvent(newAppointment.toObject());
+                await processNotificationOutbox({ batchSize: 1, eventKey: outboxEvent.eventKey });
+            } catch (staffNotificationError) {
+                logWarn('Staff in-app booking notification failed; scheduled retry will recover it', {
+                    appointmentId: newAppointment.appointmentId,
+                    error: staffNotificationError.message
+                });
+            }
 
             logInfo('Appointment created successfully', {
                 appointmentId: newAppointment.appointmentId,
